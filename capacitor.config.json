@@ -1,0 +1,6 @@
+{
+  "appId": "com.sahil.calculator",
+  "appName": "Calculator",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0b0c0d" }
+}

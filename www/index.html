@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calculator</title>
+<style>
+@font-face{font-family:"Space Grotesk";font-weight:500;font-display:swap;src:url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+</style>
+<style>
+/* VOICE: calm, precise tool
+   IDEA: a desktop calculator on a desk: a solid body, a mint display window
+   PICTURE: the calculator itself, at the top, with history beside it
+   COLOUR and TYPE: black, white, mint #b8f5d0; Space Grotesk numbers, Inter labels
+   LAYOUT: calculator left, history right; stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c0d);--ink:light-dark(#0b0c0d,#f2f4f3);--mute:light-dark(#5d6461,#9aa39f);--body:light-dark(#0b0c0d,#16181a);--key:light-dark(#1c1f21,#22262a);--keyink:#f2f4f3;--fn:light-dark(#2e3336,#33393e);--mint:#b8f5d0;--mintink:#0b2a1a;--line:light-dark(#e3e6e4,#25292c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:max(clamp(24px,4vw,56px),env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) max(clamp(24px,4vw,56px),env(safe-area-inset-bottom)) max(5vw,16px,env(safe-area-inset-left))}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.top{max-width:1040px;margin:0 auto 20px}
+.top h1{font-size:clamp(32px,5vw,44px)}
+.top p{margin:6px 0 0;color:var(--mute)}
+.calc{background:var(--body);border-radius:28px;padding:18px;box-shadow:0 24px 50px -20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.screen{background:var(--mint);color:var(--mintink);border-radius:16px;padding:14px 18px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right;box-shadow:inset 0 2px 8px rgba(0,0,0,.18)}
+.expr{font:500 clamp(18px,3.4vw,22px)/1.3 "Space Grotesk",sans-serif;overflow-wrap:anywhere;opacity:.75;min-height:1.3em}
+.res{font:700 clamp(40px,9vw,60px)/1.05 "Space Grotesk",sans-serif;overflow-wrap:anywhere;letter-spacing:-.01em;transition:transform .15s}
+.res.pop{transform:scale(1.04)}
+.res.err{font-size:clamp(24px,5vw,30px)}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:6px;font-weight:600}
+.meta button{background:rgba(11,42,26,.12);border:0;border-radius:999px;padding:4px 12px;min-height:30px;font-size:13px;color:var(--mintink)}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.keys button{min-height:64px;border:0;border-radius:16px;background:var(--key);color:var(--keyink);font:500 24px "Space Grotesk",sans-serif;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .06s,filter .1s}
+.keys button:active,.keys button.hit{transform:translateY(2px);filter:brightness(1.25)}
+.keys .fn{background:var(--fn);font-size:20px}
+.keys .op{background:#f2f4f3;color:#0b0c0d;font-size:28px}
+.keys .eq{background:var(--mint);color:var(--mintink);font-weight:700;font-size:30px}
+.keys .zero{grid-column:span 2}
+.hint{color:var(--mute);font-size:13px;margin:12px 4px 0}
+</style>
+<main class="band">
+<div class="top"><h1>Calculator</h1><p>Use the keypad or your keyboard. The result updates as you type.</p></div>
+<div class="wrap">
+<section class="calc" aria-label="Calculator">
+<div class="screen">
+<div class="meta"><span id="mem" aria-live="polite"></span><button id="copy" type="button">Copy</button></div>
+<div class="expr" id="expr" aria-label="Expression"></div>
+<div class="res" id="res" aria-live="polite">0</div>
+</div>
+<div class="keys" id="keys">
+<button class="fn" data-k="AC" aria-label="Clear all">AC</button>
+<button class="fn" data-k="(">(</button>
+<button class="fn" data-k=")">)</button>
+<button class="op" data-k="÷" aria-label="Divide">÷</button>
+<button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+<button class="op" data-k="×" aria-label="Multiply">×</button>
+<button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+<button class="op" data-k="−" aria-label="Subtract">−</button>
+<button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+<button class="op" data-k="+" aria-label="Add">+</button>
+<button class="fn" data-k="%" aria-label="Percent">%</button>
+<button class="fn" data-k="±" aria-label="Change sign">±</button>
+<button class="fn" data-k="⌫" aria-label="Backspace">⌫</button>
+<button class="fn" data-k="." aria-label="Decimal point">.</button>
+<button class="zero" data-k="0">0</button>
+<button class="fn" data-k="MS" aria-label="Save to memory" style="font-size:16px">MS</button>
+<button class="eq" data-k="=" aria-label="Equals">=</button>
+</div>
+<p class="hint">Tap the M = value on the display to reuse your saved number.</p>
+</section>
+<style>
+.hist{border-top:6px solid var(--ink);padding-top:16px}
+.hist header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.hist h2{font-size:24px}
+.hist header button{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px;color:var(--mute)}
+.hist ol{list-style:none;margin:12px 0 0;padding:0;max-height:520px;overflow-y:auto}
+.hist li button{width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 4px;min-height:44px;display:block}
+.hist li button:hover{background:light-dark(#f4f6f5,#141618)}
+.hist .he{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.hist .hr{font:700 22px "Space Grotesk",sans-serif;overflow-wrap:anywhere}
+.empty{color:var(--mute);padding:16px 0}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}.calc{max-width:440px;width:100%;margin:0 auto}.hist ol{max-height:none}}
+@media(max-width:380px){.calc{padding:12px;border-radius:22px}.keys{gap:8px}.keys button{min-height:56px;font-size:21px}}
+</style>
+<section class="hist" aria-label="History">
+<header><h2>History</h2><button id="clearH" type="button">Clear</button></header>
+<ol id="hlist"></ol>
+<p class="empty" id="hempty">Your calculations will show up here. Tap one to reuse its result.</p>
+</section>
+</div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const exprEl=$('expr'),resEl=$('res'),memEl=$('mem'),hlist=$('hlist'),hempty=$('hempty');
+let expr='',justDone=false,memory=null,hist=[];
+try{hist=JSON.parse(localStorage.getItem('calc-hist')||'[]');memory=JSON.parse(localStorage.getItem('calc-mem')||'null')}catch(e){hist=[];memory=null}
+const save=()=>{try{localStorage.setItem('calc-hist',JSON.stringify(hist.slice(0,50)));localStorage.setItem('calc-mem',JSON.stringify(memory))}catch(e){}};
+const isOp=c=>'+−×÷'.includes(c);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function tokenize(s){
+  const t=[];let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(/[0-9.]/.test(c)){let n='';while(i<s.length&&/[0-9.]/.test(s[i]))n+=s[i++];if((n.match(/\./g)||[]).length>1||n==='.')throw 0;t.push({n:parseFloat(n)});continue}
+    if('+−×÷()%'.includes(c)){t.push({o:c});i++;continue}
+    throw 0;
+  }
+  return t;
+}
+function evaluate(s){
+  const t=tokenize(s);let p=0;
+  const peek=()=>t[p],eat=()=>t[p++];
+  function primary(){
+    const k=eat();if(!k)throw 0;
+    if(k.o==='−')return -primary();
+    if(k.o==='+')return primary();
+    let v;
+    if(k.n!==undefined)v=k.n;
+    else if(k.o==='('){v=add();if(peek()&&peek().o===')')eat()}
+    else throw 0;
+    while(peek()&&peek().o==='%'){eat();v=v/100}
+    return v;
+  }
+  function implicit(){let v=primary();while(peek()&&(peek().o==='('||peek().n!==undefined))v*=primary();return v}
+  function mul(){let v=implicit();while(peek()&&(peek().o==='×'||peek().o==='÷')){const o=eat().o,r=implicit();if(o==='÷'&&r===0)throw 'div';v=o==='×'?v*r:v/r}return v}
+  function add(){let v=mul();while(peek()&&(peek().o==='+'||peek().o==='−')){const o=eat().o,r=mul();v=o==='+'?v+r:v-r}return v}
+  const v=add();if(p<t.length)throw 0;if(!isFinite(v))throw 0;return v;
+}
+function fmt(v){
+  if(Math.abs(v)>=1e15||(Math.abs(v)<1e-9&&v!==0))return v.toExponential(8).replace(/\.?0+e/,'e');
+  const r=parseFloat(v.toPrecision(12));
+  const [a,b]=String(r).split('.');
+  return a.replace(/\B(?=(\d{3})+(?!\d))/g,',').replace('-','−')+(b?'.'+b:'');
+}
+const raw=v=>String(parseFloat(v.toPrecision(12))).replace('-','−');
+function preview(){
+  let s=expr;const open=(s.match(/\(/g)||[]).length-(s.match(/\)/g)||[]).length;
+  while(s&&isOp(s.slice(-1)))s=s.slice(0,-1);
+  s+=')'.repeat(Math.max(0,open));
+  if(!s)return '0';
+  try{return fmt(evaluate(s))}catch(e){return null}
+}
+function render(final){
+  exprEl.textContent=expr||'';
+  if(final===undefined){const p=preview();if(p!==null){resEl.textContent=p;resEl.classList.remove('err')}}
+  else{resEl.textContent=final;resEl.classList.toggle('err',final.length>12&&!/\d/.test(final))}
+  memEl.textContent=memory!==null?'M = '+fmt(memory):'';
+}
+function renderHist(){
+  hlist.innerHTML=hist.map((h,i)=>`<li><button type="button" data-i="${i}"><div class="he">${esc(h.e)} =</div><div class="hr">${esc(fmt(h.v))}</div></button></li>`).join('');
+  hempty.hidden=hist.length>0;
+}
+function lastNumber(){const m=expr.match(/(\d*\.?\d*)$/);return m?m[1]:''}
+function press(k){
+  if(justDone&&/[0-9.(]/.test(k)){expr='';}
+  justDone=false;
+  if(/^[0-9]$/.test(k)){const n=lastNumber();if(n==='0')expr=expr.slice(0,-1);if(expr.slice(-1)===')'||expr.slice(-1)==='%')expr+='×';expr+=k}
+  else if(k==='.'){const n=lastNumber();if(n.includes('.'))return;if(!n)expr+=(expr.slice(-1)===')'?'×':'')+'0';expr+='.'}
+  else if(isOp(k)){
+    if(!expr){if(k==='−')expr='−';return render()}
+    if(expr.slice(-1)==='(' && k!=='−')return;
+    if(isOp(expr.slice(-1)))expr=expr.slice(0,-1)+(expr.length===1&&k!=='−'?'':k);else expr+=k;
+  }
+  else if(k==='('){if(/[0-9).%]$/.test(expr))expr+='×';expr+='('}
+  else if(k===')'){const open=(expr.match(/\(/g)||[]).length-(expr.match(/\)/g)||[]).length;if(open>0&&/[0-9)%]$/.test(expr))expr+=')'}
+  else if(k==='%'){if(/[0-9)]$/.test(expr))expr+='%'}
+  else if(k==='⌫'){expr=expr.slice(0,-1)}
+  else if(k==='AC'){expr='';render('0');return}
+  else if(k==='±'){
+    const m=expr.match(/(\(−)?(\d*\.?\d+%?)$/);
+    if(!m)return;
+    if(m[1])expr=expr.slice(0,-m[0].length)+m[2];
+    else{const pre=expr.slice(0,-m[2].length);if(pre==='−')expr=m[2];else if(pre==='')expr='−'+m[2];else expr=pre+'(−'+m[2]}
+  }
+  else if(k==='MS'){const p=preview();if(p!==null){try{memory=evaluate(expr.replace(/[+−×÷(]+$/,'')+')'.repeat(Math.max(0,(expr.match(/\(/g)||[]).length-(expr.match(/\)/g)||[]).length)))||0}catch(e){memory=0}save()}}
+  else if(k==='MR'){if(memory===null)return;const r=raw(memory);if(/[0-9).%]$/.test(expr))expr+='×';expr+=r.startsWith('−')?'('+r:r}
+  else if(k==='='){
+    if(!expr)return;
+    let s=expr;while(s&&isOp(s.slice(-1)))s=s.slice(0,-1);
+    s+=')'.repeat(Math.max(0,(s.match(/\(/g)||[]).length-(s.match(/\)/g)||[]).length));
+    try{
+      const v=evaluate(s);
+      hist.unshift({e:s,v});hist=hist.slice(0,50);save();renderHist();
+      exprEl.textContent=s+' =';expr=raw(v);justDone=true;
+      resEl.textContent=fmt(v);resEl.classList.remove('err');
+      resEl.classList.add('pop');setTimeout(()=>resEl.classList.remove('pop'),150);
+      return;
+    }catch(e){render(e==='div'?'Can’t divide by 0':'Check the expression');return}
+  }
+  render();
+}
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)});
+const map={'*':'×','x':'×','/':'÷','-':'−','+':'+','Enter':'=','=':'=','Backspace':'⌫','Escape':'AC','Delete':'AC','(':'(',')':')','%':'%','.':'.',',':'.','m':'MR','M':'MR'};
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=/^[0-9]$/.test(e.key)?e.key:map[e.key];
+  if(!k)return;
+  if(e.key==='Enter'&&e.target.closest&&e.target.closest('.hist'))return;
+  e.preventDefault();press(k);
+  const b=document.querySelector(`#keys [data-k="${k}"]`);
+  if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),90)}
+});
+hlist.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const h=hist[+b.dataset.i];if(!h)return;expr=raw(h.v);justDone=true;exprEl.textContent=h.e+' =';resEl.textContent=fmt(h.v);resEl.classList.remove('err')});
+$('clearH').addEventListener('click',()=>{hist=[];save();renderHist()});
+$('copy').addEventListener('click',async()=>{const t=resEl.textContent.replace(/,/g,'').replace('−','-');try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy failed'}setTimeout(()=>$('copy').textContent='Copy',1200)});
+memEl.addEventListener('click',()=>press('MR'));
+memEl.style.cursor='pointer';memEl.title='Tap to insert memory (M)';
+renderHist();render();
+}
+</script>
+</body>
+</html>
